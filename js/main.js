@@ -2167,9 +2167,13 @@ function renderStudioProjects(projects) {
       const title = p.title || `PROJECT 0${idx + 1}`;
       const isVideo = (p.coverType === 'video') || (typeof coverImg === 'string' && /\.(mp4|webm|mov)$/i.test(coverImg));
 
+      const summaryHtml = isProjectsPage && p.summary
+        ? `<p class="das-card-summary">${escapeHtml(p.summary)}</p>`
+        : '';
+
       return `
         <article class="das-card-item is-revealed" data-project-id="${p.id}" style="cursor: pointer;">
-          <div class="das-card-anchor" data-project-id="${p.id}">
+          <a href="/project/${encodeURIComponent(p.id)}" class="das-card-anchor" data-project-id="${p.id}">
             <div class="das-image-container">
               <span class="das-category-tag top-left">${escapeHtml(category)}</span>
               ${isVideo ? `
@@ -2184,8 +2188,9 @@ function renderStudioProjects(projects) {
             <div class="das-text-block">
               <span class="das-duration">${escapeHtml(duration)}</span>
               <h3 class="das-card-heading">${escapeHtml(title)}</h3>
+              ${summaryHtml}
             </div>
-          </div>
+          </a>
         </article>
       `;
     }).join('');
@@ -2207,6 +2212,7 @@ function renderStudioProjects(projects) {
 function bindProjectCardTriggers() {
   document.querySelectorAll('.das-card-item').forEach(el => {
     el.onclick = (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
       e.preventDefault();
       const projId = el.getAttribute('data-project-id');
       const heading = el.querySelector('.das-card-heading')?.textContent?.trim();
@@ -3071,8 +3077,8 @@ function renderJournalArticles(articles, container) {
   container.innerHTML = `
     <div class="journal-editorial-grid">
       ${articles.map((art, idx) => `
-        <article class="journal-article-card" data-article-id="${escapeHtml(art.id)}" role="button" tabindex="0" aria-label="Read perspective: ${escapeHtml(art.title)}">
-          <div class="journal-card-anchor">
+        <article class="journal-article-card" data-article-id="${escapeHtml(art.id)}">
+          <a href="/journal/${encodeURIComponent(art.id)}" class="journal-card-anchor" aria-label="Read perspective: ${escapeHtml(art.title)}">
             <div class="journal-cover-frame">
               <span class="journal-badge-tag">${escapeHtml(art.category || 'DESIGN PHILOSOPHY')}</span>
               <img src="${escapeHtml(art.image || 'assets/showcase/journal-1.jpg')}" alt="${escapeHtml(art.title)}" class="journal-cover-img" loading="lazy" onerror="this.src='assets/showcase/journal-1.jpg'" />
@@ -3089,7 +3095,7 @@ function renderJournalArticles(articles, container) {
                 <span class="arrow">→</span>
               </div>
             </div>
-          </div>
+          </a>
         </article>
       `).join('')}
     </div>
@@ -3100,14 +3106,9 @@ function renderJournalArticles(articles, container) {
   cards.forEach(card => {
     const artId = card.getAttribute('data-article-id');
     card.addEventListener('click', (e) => {
+      if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || e.button === 1) return;
       e.preventDefault();
       window.openJournalArticle(artId);
-    });
-    card.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter' || e.key === ' ') {
-        e.preventDefault();
-        window.openJournalArticle(artId);
-      }
     });
   });
 }

@@ -1485,6 +1485,14 @@ button {
   flex-direction: column;
   width: 100%;
   text-decoration: none;
+  color: inherit;
+}
+
+.das-card-summary {
+  margin: 6px 0 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--text-muted, #a1a1aa);
 }
 
 /* Image Container with Top-Left Tag & Center VIEW overlay */

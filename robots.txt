@@ -3,44 +3,86 @@
 # Generative Engine Optimization (GEO) - Explicit Permissions for AI Search Crawlers & LLMs
 User-agent: GPTBot
 Allow: /
+Allow: /api/media/
+Allow: /api/projects
+Allow: /api/journal
+Allow: /api/testimonials
 Disallow: /admin
 Disallow: /admin.html
-Disallow: /api/
+Disallow: /api/auth
+Disallow: /api/requests
+Disallow: /api/upload
+Disallow: /api/analytics
 Disallow: /data/
 
 User-agent: OAI-SearchBot
 Allow: /
+Allow: /api/media/
+Allow: /api/projects
+Allow: /api/journal
+Allow: /api/testimonials
 Disallow: /admin
 Disallow: /admin.html
-Disallow: /api/
+Disallow: /api/auth
+Disallow: /api/requests
+Disallow: /api/upload
+Disallow: /api/analytics
 Disallow: /data/
 
 User-agent: PerplexityBot
 Allow: /
+Allow: /api/media/
+Allow: /api/projects
+Allow: /api/journal
+Allow: /api/testimonials
 Disallow: /admin
 Disallow: /admin.html
-Disallow: /api/
+Disallow: /api/auth
+Disallow: /api/requests
+Disallow: /api/upload
+Disallow: /api/analytics
 Disallow: /data/
 
 User-agent: ClaudeBot
 Allow: /
+Allow: /api/media/
+Allow: /api/projects
+Allow: /api/journal
+Allow: /api/testimonials
 Disallow: /admin
 Disallow: /admin.html
-Disallow: /api/
+Disallow: /api/auth
+Disallow: /api/requests
+Disallow: /api/upload
+Disallow: /api/analytics
 Disallow: /data/
 
 User-agent: Google-Extended
 Allow: /
+Allow: /api/media/
+Allow: /api/projects
+Allow: /api/journal
+Allow: /api/testimonials
 Disallow: /admin
 Disallow: /admin.html
-Disallow: /api/
+Disallow: /api/auth
+Disallow: /api/requests
+Disallow: /api/upload
+Disallow: /api/analytics
 Disallow: /data/
 
 User-agent: Applebot-Extended
 Allow: /
+Allow: /api/media/
+Allow: /api/projects
+Allow: /api/journal
+Allow: /api/testimonials
 Disallow: /admin
 Disallow: /admin.html
-Disallow: /api/
+Disallow: /api/auth
+Disallow: /api/requests
+Disallow: /api/upload
+Disallow: /api/analytics
 Disallow: /data/
 
 # General Web Crawlers
@@ -55,12 +97,19 @@ Allow: /journal/
 Allow: /assets/
 Allow: /css/
 Allow: /js/
+Allow: /api/media/
+Allow: /api/projects
+Allow: /api/journal
+Allow: /api/testimonials
 Allow: /llms.txt
 
-# Disallow private admin dashboard & internal API endpoints
+# Disallow private admin dashboard & private write/auth API endpoints
 Disallow: /admin
 Disallow: /admin.html
-Disallow: /api/
+Disallow: /api/auth
+Disallow: /api/requests
+Disallow: /api/upload
+Disallow: /api/analytics
 Disallow: /data/
 
 # Sitemap location

@@ -35,61 +35,8 @@ app.use(express.urlencoded({ extended: true, limit: '20mb' }));
 
 // Serve static assets (WebP, Images, Fonts cached; CSS/JS non-cached in development)
 const isProd = process.env.NODE_ENV === 'production';
-app.use(express.static(__dirname, {
-  index: false,
-  redirect: false,
-  maxAge: isProd ? '7d' : 0,
-  setHeaders: (res, filePath) => {
-    if (/\.(webp|jpg|jpeg|png|gif|svg|ico|woff2|woff|ttf)$/i.test(filePath)) {
-      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
-    } else if (/\.(css|js)$/i.test(filePath)) {
-      res.setHeader('Cache-Control', isProd ? 'public, max-age=86400' : 'no-cache, no-store, must-revalidate');
-    }
-  }
-}));
 
-// Direct Favicon & Social Cover Endpoints
-app.get('/favicon.ico', (req, res) => {
-  const icoPath = path.join(__dirname, 'assets', 'favicon.ico');
-  if (fs.existsSync(icoPath)) {
-    res.setHeader('Content-Type', 'image/x-icon');
-    res.setHeader('Cache-Control', 'public, max-age=604800');
-    return res.sendFile(icoPath);
-  }
-  res.status(404).end();
-});
-
-app.get(['/favicon.png', '/assets/favicon-96.png'], (req, res) => {
-  const pngPath = path.join(__dirname, 'assets', 'favicon-96.png');
-  if (fs.existsSync(pngPath)) {
-    res.setHeader('Content-Type', 'image/png');
-    res.setHeader('Cache-Control', 'public, max-age=604800');
-    return res.sendFile(pngPath);
-  }
-  res.status(404).end();
-});
-
-app.get('/favicon.jpg', (req, res) => {
-  const icoPath = path.join(__dirname, 'assets', 'FAVICON.jpg');
-  if (fs.existsSync(icoPath)) {
-    res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Cache-Control', 'public, max-age=604800');
-    return res.sendFile(icoPath);
-  }
-  res.status(404).end();
-});
-
-app.get('/social-cover.jpg', (req, res) => {
-  const coverPath = path.join(__dirname, 'assets', 'social-cover.jpg');
-  if (fs.existsSync(coverPath)) {
-    res.setHeader('Content-Type', 'image/jpeg');
-    res.setHeader('Cache-Control', 'public, max-age=86400');
-    return res.sendFile(coverPath);
-  }
-  res.status(404).end();
-});
-
-// Search Engine Discovery & Crawling Directives (robots.txt)
+// Search Engine Discovery & Crawling Directives (registered BEFORE express.static so dynamic routes win)
 app.get('/robots.txt', (req, res) => {
   const robotsPath = path.join(__dirname, 'robots.txt');
   if (fs.existsSync(robotsPath)) {
@@ -97,7 +44,7 @@ app.get('/robots.txt', (req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=86400');
     return res.sendFile(robotsPath);
   }
-  const defaultRobots = `# https://www.robotstxt.org/robotstxt.html\nUser-agent: GPTBot\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /data/\n\nUser-agent: OAI-SearchBot\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /data/\n\nUser-agent: PerplexityBot\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /data/\n\nUser-agent: ClaudeBot\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /data/\n\nUser-agent: Google-Extended\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /data/\n\nUser-agent: Applebot-Extended\nAllow: /\nDisallow: /admin\nDisallow: /api/\nDisallow: /data/\n\nUser-agent: *\nAllow: /\nAllow: /services\nAllow: /projects\nAllow: /project/\nAllow: /case-study/\nAllow: /journal\nAllow: /journal/\nAllow: /assets/\nAllow: /css/\nAllow: /js/\nAllow: /llms.txt\nDisallow: /admin\nDisallow: /admin.html\nDisallow: /api/\nDisallow: /data/\n\nSitemap: https://kre8mind.com/sitemap.xml\n`;
+  const defaultRobots = `# https://www.robotstxt.org/robotstxt.html\nUser-agent: *\nAllow: /\nAllow: /api/media/\nAllow: /api/projects\nAllow: /api/journal\nAllow: /api/testimonials\nDisallow: /admin\nDisallow: /admin.html\nDisallow: /api/auth\nDisallow: /api/requests\nDisallow: /api/upload\nDisallow: /api/analytics\nDisallow: /data/\n\nSitemap: https://kre8mind.com/sitemap.xml\n`;
   res.setHeader('Content-Type', 'text/plain; charset=utf-8');
   res.setHeader('Cache-Control', 'public, max-age=86400');
   return res.send(defaultRobots);
@@ -114,7 +61,7 @@ app.get('/llms.txt', (req, res) => {
   res.status(404).send('llms.txt not found');
 });
 
-// Dynamic XML Sitemap for Search Engines (Google, Bing, Yahoo, DuckDuckGo)
+// Dynamic XML Sitemap for Search Engines (registered BEFORE express.static so MongoDB updates are always live)
 app.get('/sitemap.xml', async (req, res) => {
   try {
     const baseUrl = 'https://kre8mind.com';
@@ -171,24 +118,6 @@ app.get('/sitemap.xml', async (req, res) => {
       console.warn('Sitemap db.json fallback note:', fErr.message);
     }
 
-    // Baseline project guarantees
-    const defaultProjIds = [
-      'proj_1788486163854',
-      'proj_1788730498860',
-      'proj_1788740631023',
-      'proj_1788740829980'
-    ];
-    defaultProjIds.forEach(id => {
-      if (!urlMap.has(`${baseUrl}/project/${id}`)) {
-        urlMap.set(`${baseUrl}/project/${id}`, {
-          loc: `${baseUrl}/project/${id}`,
-          lastmod: now,
-          changefreq: 'weekly',
-          priority: '0.8'
-        });
-      }
-    });
-
     // 3. Fetch live Journal Articles from MongoDB
     try {
       const jCol = await getCollection('journal');
@@ -225,6 +154,62 @@ app.get('/sitemap.xml', async (req, res) => {
   }
 });
 
+app.use(express.static(__dirname, {
+  index: false,
+  redirect: false,
+  maxAge: isProd ? '7d' : 0,
+  setHeaders: (res, filePath) => {
+    if (/\.(webp|jpg|jpeg|png|gif|svg|ico|woff2|woff|ttf)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=604800, stale-while-revalidate=86400');
+    } else if (/\.(css|js)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', isProd ? 'public, max-age=86400' : 'no-cache, no-store, must-revalidate');
+    }
+  }
+}));
+
+// Direct Favicon & Social Cover Endpoints
+app.get('/favicon.ico', (req, res) => {
+  const icoPath = path.join(__dirname, 'assets', 'favicon.ico');
+  if (fs.existsSync(icoPath)) {
+    res.setHeader('Content-Type', 'image/x-icon');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.sendFile(icoPath);
+  }
+  res.status(404).end();
+});
+
+app.get(['/favicon.png', '/assets/favicon-96.png'], (req, res) => {
+  const pngPath = path.join(__dirname, 'assets', 'favicon-96.png');
+  if (fs.existsSync(pngPath)) {
+    res.setHeader('Content-Type', 'image/png');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.sendFile(pngPath);
+  }
+  res.status(404).end();
+});
+
+app.get('/favicon.jpg', (req, res) => {
+  const icoPath = path.join(__dirname, 'assets', 'FAVICON.jpg');
+  if (fs.existsSync(icoPath)) {
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=604800');
+    return res.sendFile(icoPath);
+  }
+  res.status(404).end();
+});
+
+app.get('/social-cover.jpg', (req, res) => {
+  const coverPath = path.join(__dirname, 'assets', 'social-cover.jpg');
+  if (fs.existsSync(coverPath)) {
+    res.setHeader('Content-Type', 'image/jpeg');
+    res.setHeader('Cache-Control', 'public, max-age=86400');
+    return res.sendFile(coverPath);
+  }
+  res.status(404).end();
+});
+
+// (robots.txt, llms.txt, and dynamic sitemap.xml are registered above express.static)
+
 // Health Check
 app.get('/api/health', (req, res) => {
   res.json({
@@ -246,7 +231,7 @@ const upload = multer({
 
 const uploadDir = path.join(__dirname, 'assets', 'showcase');
 if (!fs.existsSync(uploadDir)) {
-  try { fs.mkdirSync(uploadDir, { recursive: true }); } catch {}
+  try { fs.mkdirSync(uploadDir, { recursive: true }); } catch { }
 }
 
 // Assets showcase fallback route (serves from disk if present, else fetches from MongoDB Atlas)
@@ -263,7 +248,7 @@ app.get('/assets/showcase/:file', async (req, res, next) => {
       res.setHeader('Cache-Control', 'public, max-age=31536000, s-maxage=31536000, stale-while-revalidate=86400, immutable');
       return res.send(media.buffer);
     }
-  } catch {}
+  } catch { }
   next();
 });
 
@@ -332,7 +317,7 @@ async function saveMediaToAtlas({ mediaId, filename, originalName, mimetype, buf
 // Helper to fetch media from MongoDB Atlas
 async function getMediaFromAtlas(id) {
   const cleanId = id.replace(/\.[^/.]+$/, '');
-  
+
   // 1. Try media collection
   try {
     const mediaCol = await getCollection('media');
@@ -391,7 +376,7 @@ async function getMediaFromAtlas(id) {
 app.get('/api/media/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    
+
     // Check if directly available in assets/showcase on disk
     const diskPath = path.join(uploadDir, id);
     if (fs.existsSync(diskPath)) {
@@ -434,7 +419,7 @@ app.post('/api/upload', (req, res) => {
     // Save to disk if writable
     try {
       fs.writeFileSync(diskPath, req.file.buffer);
-    } catch {}
+    } catch { }
 
     // Persist directly to MongoDB Atlas Cloud (cluster)
     try {
@@ -488,7 +473,7 @@ app.post('/api/upload-multiple', (req, res) => {
 
         try {
           fs.writeFileSync(diskPath, file.buffer);
-        } catch {}
+        } catch { }
 
         try {
           await saveMediaToAtlas({
@@ -567,7 +552,7 @@ app.post('/api/upload-chunk', (req, res) => {
       const fullBuffer = Buffer.concat(buffers);
 
       // Clean up temporary chunks
-      await chunksCol.deleteMany({ uploadId }).catch(() => {});
+      await chunksCol.deleteMany({ uploadId }).catch(() => { });
 
       const ext = path.extname(originalName) || (clientMime?.startsWith('video/') ? '.mp4' : '.jpg');
       const base = path.basename(originalName, ext).replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase() || 'media';
@@ -578,7 +563,7 @@ app.post('/api/upload-chunk', (req, res) => {
 
       try {
         fs.writeFileSync(diskPath, fullBuffer);
-      } catch {}
+      } catch { }
 
       await saveMediaToAtlas({
         mediaId,
@@ -647,7 +632,6 @@ function renderHtmlWithSocialMeta(filename, meta, req) {
   try {
     let html = readTemplate(filename);
     const CANONICAL_BASE = 'https://kre8mind.com';
-    const baseUrl = getBaseUrl(req);
     const canonicalPath = (req.originalUrl || '').split('?')[0];
     const canonicalUrl = meta.canonicalUrl || `${CANONICAL_BASE}${canonicalPath === '/index.html' ? '/' : canonicalPath}`;
 
@@ -656,10 +640,11 @@ function renderHtmlWithSocialMeta(filename, meta, req) {
       imageUrl = `${CANONICAL_BASE}/${imageUrl.replace(/^\/+/, '')}`;
     }
 
-    const title = meta.title || 'Kre8mind · Clarity by Design';
-    const description = meta.description || 'Kre8mind is a product design studio for product redesign, websites, and apps, making digital experiences clearer, more useful, and easier to trust.';
+    const title = meta.title || 'Kre8mind - Clarity by Design | Product Design & Redesign Studio';
+    const description = meta.description || 'Kre8mind is a global product design studio specializing in UX/UI design, product strategy, and web development for FinTech, AI, SaaS, PropTech, e-commerce, and Healthcare ventures.';
     const pageUrl = meta.url || canonicalUrl;
     const type = meta.type || 'website';
+    const robotsDirective = meta.robots || 'index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1';
 
     // Replace <title>
     html = html.replace(/<title>[\s\S]*?<\/title>/i, `<title>${escapeHtml(title)}</title>`);
@@ -678,7 +663,7 @@ function renderHtmlWithSocialMeta(filename, meta, req) {
 
     const dynamicMeta = `
   <meta name="description" content="${escapeHtml(description)}">
-  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1">
+  <meta name="robots" content="${robotsDirective}">
   <link rel="canonical" href="${canonicalUrl}">
   
   <!-- Dynamic OpenGraph & Twitter Social Meta -->
@@ -700,12 +685,7 @@ function renderHtmlWithSocialMeta(filename, meta, req) {
   <meta name="twitter:creator" content="@kre8mind">
   <meta name="twitter:title" content="${escapeHtml(title)}">
   <meta name="twitter:description" content="${escapeHtml(description)}">
-  <meta name="twitter:image" content="${imageUrl}">
-  
-  <!-- Favicon -->
-  <link rel="icon" type="image/jpeg" href="${baseUrl}/assets/FAVICON.jpg">
-  <link rel="shortcut icon" href="${baseUrl}/favicon.ico">
-  <link rel="apple-touch-icon" href="${baseUrl}/assets/FAVICON.jpg">${jsonLdBlock}`;
+  <meta name="twitter:image" content="${imageUrl}">${jsonLdBlock}`;
 
     return html.replace('</head>', `${dynamicMeta}\n</head>`);
   } catch (err) {
@@ -738,7 +718,7 @@ async function findProject(identifier) {
       ]
     });
     if (proj) return proj;
-  } catch {}
+  } catch { }
 
   // 2. Try local data/db.json
   try {
@@ -746,18 +726,18 @@ async function findProject(identifier) {
     if (fs.existsSync(localDbPath)) {
       const parsed = JSON.parse(fs.readFileSync(localDbPath, 'utf8'));
       if (Array.isArray(parsed.projects)) {
-        const found = parsed.projects.find(p => 
-          (p.id && p.id.toLowerCase() === cleanId) || 
+        const found = parsed.projects.find(p =>
+          (p.id && p.id.toLowerCase() === cleanId) ||
           (p.title && p.title.toLowerCase() === cleanId)
         );
         if (found) return found;
       }
     }
-  } catch {}
+  } catch { }
 
   // 3. Fallback to baseline showcase projects
-  const fallback = FALLBACK_PROJECTS.find(p => 
-    p.id.toLowerCase() === cleanId || 
+  const fallback = FALLBACK_PROJECTS.find(p =>
+    p.id.toLowerCase() === cleanId ||
     p.title.toLowerCase() === cleanId
   );
   return fallback || null;
@@ -783,7 +763,7 @@ async function findJournalArticle(identifier) {
 
     // Check by slug in Mongo
     const allArticles = await col.find({}).toArray();
-    const slugMatch = allArticles.find(a => 
+    const slugMatch = allArticles.find(a =>
       (a.id && a.id.toLowerCase() === cleanId) ||
       (a.title && a.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') === slugTarget)
     );
@@ -798,8 +778,8 @@ async function findJournalArticle(identifier) {
     if (fs.existsSync(localDbPath)) {
       const parsed = JSON.parse(fs.readFileSync(localDbPath, 'utf8'));
       if (Array.isArray(parsed.journal)) {
-        const found = parsed.journal.find(a => 
-          (a.id && a.id.toLowerCase() === cleanId) || 
+        const found = parsed.journal.find(a =>
+          (a.id && a.id.toLowerCase() === cleanId) ||
           (a.id === rawId) ||
           (a.title && a.title.toLowerCase() === cleanId) ||
           (a.title && a.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') === slugTarget)
@@ -821,7 +801,7 @@ async function findJournalArticle(identifier) {
 // Project / Case Study Deep Link Route with Dynamic Social Meta Preview
 app.get(['/project/:id', '/case-study/:id'], async (req, res) => {
   const id = req.params.id;
-  
+
   // 301 Redirect for legacy placeholder IDs previously crawled by search engines
   if (['proj_01', 'proj_02', 'proj_03'].includes(id)) {
     return res.redirect(301, '/projects');
@@ -831,11 +811,13 @@ app.get(['/project/:id', '/case-study/:id'], async (req, res) => {
   const baseUrl = getBaseUrl(req);
 
   if (proj) {
+    const canonicalProjectUrl = `https://kre8mind.com/project/${proj.id}`;
     const meta = {
       title: `${proj.title} | Kre8mind Case Study`,
       description: proj.summary || `Strategic design and product engineering case study for ${proj.title}. Engineered by Kre8mind Studio.`,
       image: proj.image || '/assets/social-cover.jpg',
-      url: `${baseUrl}/project/${proj.id}`,
+      canonicalUrl: canonicalProjectUrl,
+      url: canonicalProjectUrl,
       type: 'article',
       jsonLd: {
         "@context": "https://schema.org",
@@ -843,8 +825,8 @@ app.get(['/project/:id', '/case-study/:id'], async (req, res) => {
         "name": proj.title,
         "headline": `${proj.title} | Kre8mind Case Study`,
         "description": proj.summary || `Strategic design and product engineering case study for ${proj.title}.`,
-        "url": `${baseUrl}/project/${proj.id}`,
-        "image": proj.image ? (proj.image.startsWith('http') ? proj.image : `${baseUrl}/${proj.image.replace(/^\/+/, '')}`) : `${baseUrl}/assets/social-cover.jpg`,
+        "url": canonicalProjectUrl,
+        "image": proj.image ? (proj.image.startsWith('http') ? proj.image : `https://kre8mind.com/${proj.image.replace(/^\/+/, '')}`) : `https://kre8mind.com/assets/social-cover.jpg`,
         "author": {
           "@type": "Organization",
           "name": "Kre8mind",
@@ -860,7 +842,7 @@ app.get(['/project/:id', '/case-study/:id'], async (req, res) => {
     };
     let html = renderHtmlWithSocialMeta('projects.html', meta, req);
 
-    // Inject dedicated server-rendered case study hero section into HTML body for Googlebot!
+    // Inject dedicated server-rendered case study hero section (replacing the generic subpage hero to keep a single <h1>)
     const slices = Array.isArray(proj.caseStudySlices) ? proj.caseStudySlices.map(s => `
       <div style="margin-bottom: 36px; border-radius: 12px; overflow: hidden; background: #141414; border: 1px solid rgba(255,255,255,0.06);">
         <img src="${s.url}" alt="${escapeHtml(s.caption || proj.title)}" style="width: 100%; height: auto; display: block;" loading="lazy" />
@@ -873,23 +855,29 @@ app.get(['/project/:id', '/case-study/:id'], async (req, res) => {
         <img src="${proj.image}" alt="${escapeHtml(proj.title)}" style="width: 100%; height: auto; display: block;" />
       </div>` : '';
 
+    const skillsMeta = proj.skills ? `<p style="font-family: var(--font-mono, monospace); font-size: 13px; color: #a1a1aa; margin: 0 0 24px 0;">Scope: ${escapeHtml(proj.skills)}</p>` : '';
+    const liveLink = proj.link ? `<p style="margin: 0 0 28px 0;"><a href="${escapeHtml(proj.link)}" target="_blank" rel="noopener noreferrer" style="color: #fff; text-decoration: underline;">Visit Live Experience →</a></p>` : '';
+
     const caseStudySection = `
     <!-- Crawlable Server-Rendered Case Study Dedicated View -->
     <section class="case-study-hero" style="padding: 120px 0 60px; background: #080808; border-bottom: 1px solid rgba(255,255,255,0.08);">
       <div class="section-container" style="max-width: 1100px; margin: 0 auto; padding: 0 24px;">
+        <p style="margin: 0 0 20px 0;"><a href="/projects" style="font-family: var(--font-mono, monospace); font-size: 13px; color: #a1a1aa; text-decoration: none;">← All Projects</a></p>
         <div style="display: flex; gap: 12px; align-items: center; margin-bottom: 16px;">
           <span style="display: inline-block; padding: 4px 12px; border-radius: 999px; background: rgba(255,255,255,0.08); font-family: var(--font-mono, monospace); font-size: 12px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; color: #fff;">${escapeHtml(proj.category || 'CASE STUDY')}</span>
           <span style="font-family: var(--font-mono, monospace); font-size: 13px; color: #71717a;">${escapeHtml(proj.timeline || proj.year || '2026')}</span>
         </div>
         <h1 style="font-size: clamp(2.5rem, 5.5vw, 4.2rem); font-weight: 700; color: #fff; line-height: 1.1; margin: 0 0 20px 0; letter-spacing: -0.02em;">${escapeHtml(proj.title)}</h1>
-        <p style="font-size: clamp(1.1rem, 2vw, 1.3rem); line-height: 1.6; color: #d4d4d8; max-width: 800px; margin: 0 0 32px 0;">${escapeHtml(proj.summary || '')}</p>
+        <p style="font-size: clamp(1.1rem, 2vw, 1.3rem); line-height: 1.6; color: #d4d4d8; max-width: 800px; margin: 0 0 18px 0;">${escapeHtml(proj.summary || '')}</p>
+        ${skillsMeta}
+        ${liveLink}
         ${heroCover}
         ${slices}
       </div>
     </section>
     `;
 
-    html = html.replace('<main>', `<main>\n${caseStudySection}`);
+    html = html.replace(/<section class="subpage-hero-section">[\s\S]*?<\/section>/i, caseStudySection);
     return res.send(html);
   }
 
@@ -898,7 +886,9 @@ app.get(['/project/:id', '/case-study/:id'], async (req, res) => {
     title: 'Project Not Found | Kre8mind',
     description: 'The requested project case study could not be found.',
     image: '/assets/social-cover.jpg',
+    canonicalUrl: 'https://kre8mind.com/projects',
     url: `${baseUrl}/projects`,
+    robots: 'noindex, follow',
     type: 'website'
   }, req));
 });
@@ -915,7 +905,8 @@ app.get('/projects', async (req, res) => {
         title: `${proj.title} | Kre8mind Case Study`,
         description: proj.summary || `Strategic design and product engineering case study for ${proj.title}. Engineered by Kre8mind Studio.`,
         image: proj.image || '/assets/social-cover.jpg',
-        url: `${baseUrl}/project/${proj.id}`,
+        canonicalUrl: `https://kre8mind.com/project/${proj.id}`,
+        url: `https://kre8mind.com/project/${proj.id}`,
         type: 'article',
         jsonLd: {
           "@context": "https://schema.org",
@@ -951,19 +942,21 @@ app.get('/journal/:id', async (req, res) => {
   const baseUrl = getBaseUrl(req);
 
   if (article) {
+    const canonicalArticleUrl = `https://kre8mind.com/journal/${article.id}`;
     const meta = {
       title: `${article.title} | Kre8mind Journal`,
       description: article.snippet || article.content?.substring(0, 160) || 'Thoughts and perspectives on interface clarity and digital product design.',
       image: article.image || '/assets/social-cover.jpg',
-      url: `${baseUrl}/journal/${article.id}`,
+      canonicalUrl: canonicalArticleUrl,
+      url: canonicalArticleUrl,
       type: 'article',
       jsonLd: {
         "@context": "https://schema.org",
         "@type": "BlogPosting",
         "headline": article.title,
         "description": article.snippet || article.content?.substring(0, 160) || 'Thoughts and perspectives on interface clarity and digital product design.',
-        "url": `${baseUrl}/journal/${article.id}`,
-        "image": article.image ? (article.image.startsWith('http') ? article.image : `${baseUrl}/${article.image.replace(/^\/+/, '')}`) : `${baseUrl}/assets/social-cover.jpg`,
+        "url": canonicalArticleUrl,
+        "image": article.image ? (article.image.startsWith('http') ? article.image : `https://kre8mind.com/${article.image.replace(/^\/+/, '')}`) : `https://kre8mind.com/assets/social-cover.jpg`,
         "datePublished": article.createdAt || new Date().toISOString(),
         "author": {
           "@type": "Organization",
@@ -991,6 +984,7 @@ app.get('/journal/:id', async (req, res) => {
     <!-- Crawlable Server-Rendered Full Article Dedicated View -->
     <article class="journal-full-article" style="padding: 120px 0 60px; background: #080808; border-bottom: 1px solid rgba(255,255,255,0.08);">
       <div class="section-container" style="max-width: 860px; margin: 0 auto; padding: 0 24px;">
+        <p style="margin: 0 0 20px 0;"><a href="/journal" style="font-family: var(--font-mono, monospace); font-size: 13px; color: #a1a1aa; text-decoration: none;">← All Journal Essays</a></p>
         <div style="font-family: var(--font-mono, monospace); font-size: 13px; color: #a1a1aa; letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 16px;">
           ESSAY • ${escapeHtml(article.category || 'INSIGHTS')}
         </div>
@@ -1008,7 +1002,7 @@ app.get('/journal/:id', async (req, res) => {
     </article>
     `;
 
-    html = html.replace('<main>', `<main>\n${articleHero}`);
+    html = html.replace(/<section class="subpage-hero-section">[\s\S]*?<\/section>/i, articleHero);
     return res.send(html);
   }
 
@@ -1017,7 +1011,9 @@ app.get('/journal/:id', async (req, res) => {
     title: 'Article Not Found | Kre8mind Journal',
     description: 'The requested journal article could not be found.',
     image: '/assets/social-cover.jpg',
+    canonicalUrl: 'https://kre8mind.com/journal',
     url: `${baseUrl}/journal`,
+    robots: 'noindex, follow',
     type: 'website'
   }, req));
 });
@@ -1034,7 +1030,8 @@ app.get('/journal', async (req, res) => {
         title: `${article.title} | Kre8mind Journal`,
         description: article.snippet || article.content?.substring(0, 160) || 'Thoughts and perspectives on interface clarity and digital product design.',
         image: article.image || '/assets/social-cover.jpg',
-        url: `${baseUrl}/journal/${article.id}`,
+        canonicalUrl: `https://kre8mind.com/journal/${article.id}`,
+        url: `https://kre8mind.com/journal/${article.id}`,
         type: 'article',
         jsonLd: {
           "@context": "https://schema.org",
@@ -1083,24 +1080,27 @@ app.get('/admin', (req, res) => {
 // Homepage & Root Route
 app.get('/', (req, res) => {
   res.send(renderHtmlWithSocialMeta('index.html', {
-    title: 'Kre8mind · Clarity by Design',
-    description: 'Kre8mind is a product design studio for product redesign, websites, and apps, making digital experiences clearer, more useful, and easier to trust.',
+    title: 'Kre8mind - Clarity by Design | Product Design & Redesign Studio',
+    description: 'Kre8mind is a global product design studio specializing in UX/UI design, product strategy, and web development for FinTech, AI, SaaS, PropTech, e-commerce, and Healthcare ventures.',
     image: '/assets/social-cover.jpg',
-    url: `${getBaseUrl(req)}/`,
+    canonicalUrl: 'https://kre8mind.com/',
+    url: 'https://kre8mind.com/',
     type: 'website'
   }, req));
 });
 
-// Catch-all route for other client paths
+// Catch-all route for unknown paths — return proper 404 (prevents Soft 404 indexing errors)
 app.get('*', (req, res) => {
   if (path.extname(req.path)) {
     return res.status(404).send('Not found');
   }
-  res.send(renderHtmlWithSocialMeta('index.html', {
-    title: 'Kre8mind · Clarity by Design',
-    description: 'Kre8mind is a product design studio for product redesign, websites, and apps, making digital experiences clearer, more useful, and easier to trust.',
+  res.status(404).send(renderHtmlWithSocialMeta('index.html', {
+    title: 'Page Not Found | Kre8mind',
+    description: 'The page you are looking for could not be found on Kre8mind.',
     image: '/assets/social-cover.jpg',
-    url: `${getBaseUrl(req)}/`,
+    canonicalUrl: 'https://kre8mind.com/',
+    url: 'https://kre8mind.com/',
+    robots: 'noindex, follow',
     type: 'website'
   }, req));
 });
